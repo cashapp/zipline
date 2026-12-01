@@ -273,6 +273,24 @@ class ZiplineCacheTest {
   }
 
   @Test
+  fun pinManifestUpdatesFreshAtForManifestAlreadyInCache(): Unit = runBlocking {
+    withCache { ziplineCache ->
+      val fileApple = testFixtures.createZiplineFile(createJs("apple"), "apple.js")
+      ziplineCache.write("red", fileApple.sha256(), fileApple)
+      val manifest = createRelativeManifest("apple", fileApple.sha256())
+
+      // The first successful load pins the manifest, fresh as of its fetch time.
+      ziplineCache.pinManifest("red", manifest)
+      assertEquals(1L, ziplineCache.getPinnedManifest("red")?.freshAtEpochMs)
+
+      // A later successful load fetches the same bytes again; the manifest's fresh-at
+      // timestamp must advance to the new fetch time.
+      ziplineCache.pinManifest("red", manifest.copy(freshAtEpochMs = 2_000L))
+      assertEquals(2_000L, ziplineCache.getPinnedManifest("red")?.freshAtEpochMs)
+    }
+  }
+
+  @Test
   fun recoverAfterDiskWriteFailsBeforeCreatingTheFile(): Unit = runBlocking {
     val fileContents = "abc123".encodeUtf8().sha256()
     val fileSha = fileContents.sha256()

@@ -241,6 +241,58 @@ class ZiplineLoaderTest {
   }
 
   @Test
+  fun cachedManifestFreshAtAdvancesAfterSuccessfulNetworkFetchOfUnchangedCode() = runBlocking {
+    val observedFreshAtEpochMs = mutableListOf<Long>()
+    val freshnessChecker = object : FreshnessChecker {
+      override fun isFresh(manifest: ZiplineManifest, freshAtEpochMs: Long): Boolean {
+        observedFreshAtEpochMs += freshAtEpochMs
+        return freshAtEpochMs >= 4_000L
+      }
+    }
+
+    // First load: the cache is empty, so the manifest is fetched from the network.
+    httpClient.filePathToByteString = mapOf(
+      MANIFEST_URL to testFixtures.manifestNoBaseUrlByteString,
+      ALPHA_URL to testFixtures.alphaByteString,
+      BRAVO_URL to testFixtures.bravoByteString,
+    )
+    val ziplineColdCache = (
+      loader.loadOnce(
+      applicationName = "test",
+      freshnessChecker = freshnessChecker,
+      manifestUrl = MANIFEST_URL,
+    ) as LoadResult.Success
+    ).zipline
+    ziplineColdCache.close()
+    assertEquals(emptyList(), observedFreshAtEpochMs)
+
+    // Second load, at a later time: the cached manifest is stale relative to the clock, so
+    // the same manifest is fetched from the network again. That successful fetch must
+    // advance the cached manifest's fresh-at timestamp to the new fetch time.
+    tester.nowMillis += 4_000L
+    val ziplineStaleCache = (
+      loader.loadOnce(
+      applicationName = "test",
+      freshnessChecker = freshnessChecker,
+      manifestUrl = MANIFEST_URL,
+    ) as LoadResult.Success
+    ).zipline
+    ziplineStaleCache.close()
+    assertEquals(listOf(1_000L), observedFreshAtEpochMs)
+
+    // Third load: the freshness checker must now see the manifest as fetched at 5_000.
+    val ziplineWarmedCache = (
+      loader.loadOnce(
+      applicationName = "test",
+      freshnessChecker = freshnessChecker,
+      manifestUrl = MANIFEST_URL,
+    ) as LoadResult.Success
+    ).zipline
+    ziplineWarmedCache.close()
+    assertEquals(listOf(1_000L, 5_000L), observedFreshAtEpochMs)
+  }
+
+  @Test
   fun loaderUsesResourcesBeforeCacheButManifestOverNetwork() = runBlocking {
     // seed the resources FS with zipline files
     embeddedFileSystem.createDirectories(embeddedDir)

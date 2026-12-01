@@ -253,6 +253,17 @@ class ZiplineCache private constructor(
         nowEpochMs = nowEpochMs,
       ) ?: return
 
+      // If this manifest was already cached, getOrPutManifest() above did not advance its
+      // fresh-at timestamp. Update it to reflect this successful fetch of the same bytes.
+      // Only write when the value changed, so pinning an unchanged manifest performs no
+      // extra write.
+      if (manifestMetadata.fresh_at_epoch_ms != loadedManifest.freshAtEpochMs) {
+        database.filesQueries.updateFresh(
+          id = manifestMetadata.id,
+          fresh_at_epoch_ms = loadedManifest.freshAtEpochMs,
+        )
+      }
+
       database.transaction {
         database.pinsQueries.delete_application_pins(applicationName)
 
