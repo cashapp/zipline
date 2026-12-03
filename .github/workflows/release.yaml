@@ -13,13 +13,13 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@v2.2.1
         with:
           version: 0.16.0
 
@@ -34,10 +34,10 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_SECRET_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_SECRET_PASSPHRASE }}
 
-      - uses: ffurrer2/extract-release-notes@v3
+      - uses: ffurrer2/extract-release-notes@v3.1.0
         id: release_notes
 
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@v3.0.5
         with:
           body: ${{ steps.release_notes.outputs.release_notes }}
           files: |
