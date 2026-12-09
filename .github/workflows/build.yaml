@@ -16,16 +16,16 @@ jobs:
   zig:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@v2.2.1
         with:
           version: 0.16.0
 
       - run: zig build -p src/jvmMain/resources/jni
         working-directory: zipline
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: jni-binaries
           path: zipline/src/jvmMain/resources/jni
@@ -36,20 +36,20 @@ jobs:
       - zig
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: jni-binaries
           path: zipline/src/jvmMain/resources/jni
 
       - run: ./gradlew :zipline:installJvmTestDistribution
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: jvm-tests
           path: zipline/build/install/jvmTest
@@ -70,16 +70,16 @@ jobs:
           - windows-11-arm
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: .github/workflows/.java-version
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: jvm-tests
 
@@ -105,15 +105,15 @@ jobs:
             task: tvosSimulatorArm64Test
     runs-on: ${{ matrix.platform.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
       - run: ./gradlew ${{ matrix.platform.task }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         if: ${{ always() }}
         with:
           name: test-report-native-${{ matrix.platform.task }}
@@ -125,13 +125,13 @@ jobs:
     needs:
       - zig
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: jni-binaries
           path: zipline/src/jvmMain/resources/jni
@@ -155,13 +155,13 @@ jobs:
     needs:
       - zig
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: jni-binaries
           path: zipline/src/jvmMain/resources/jni
@@ -172,8 +172,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
@@ -186,18 +186,18 @@ jobs:
 
       - run: ./gradlew assembleAndroidTest
 
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 29
           emulator-boot-timeout: 20000
           script: ./gradlew connectedCheck
 
   ios-app:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
@@ -206,7 +206,7 @@ jobs:
         run: |
           cd samples/world-clock/ios/app
           pod install
-          xcodebuild -workspace WorldClock.xcworkspace -scheme WorldClock -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest'
+          xcodebuild -workspace WorldClock.xcworkspace -scheme WorldClock -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
 
   final-status:
     if: ${{ !cancelled() }}
@@ -233,13 +233,13 @@ jobs:
     needs:
       - final-status
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version-file: .github/workflows/.java-version
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: jni-binaries
           path: zipline/src/jvmMain/resources/jni
@@ -253,7 +253,7 @@ jobs:
 
       - run: ./gradlew :dokkaHtmlMultiModule
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: html-docs
           path: build/dokka/htmlMultiModule/
