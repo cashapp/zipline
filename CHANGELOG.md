@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet!
+* Support Kotlin (2.5.0)[https://github.com/JetBrains/kotlin/releases/tag/v2.5.0].
 
 ## [1.28.0] - 2026-09-29
 [1.28.0]: https://github.com/cashapp/zipline/releases/tag/1.28.0
