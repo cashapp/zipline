@@ -62,6 +62,7 @@ internal class ZiplineApis private constructor(
     private val endpointClassId = bridgeFqPackage.classId("Endpoint")
     private val suspendCallbackClassId = bridgeFqPackage.classId("SuspendCallback")
     private val flowFqPackage = FqPackageName("kotlinx.coroutines.flow")
+    val lambdaClassIds = (0..2).map { FqPackageName("kotlin").classId("Function$it") }
     val flowClassId = flowFqPackage.classId("Flow")
     val stateFlowClassId = flowFqPackage.classId("StateFlow")
   }

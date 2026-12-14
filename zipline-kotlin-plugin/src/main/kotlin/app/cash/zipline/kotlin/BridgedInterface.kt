@@ -222,7 +222,8 @@ internal class BridgedInterface(
         )
       }
 
-      hasTypeParameter || contextual || type.isFlow || type.isStateFlow -> {
+      hasTypeParameter || contextual || type.isFlow || type.isStateFlow ||
+        type.getClass()?.classId in ZiplineApis.lambdaClassIds -> {
         // serializersModule.requireContextual<T>(root KClass, recurse on type args)
         val contextualSerializerExpression = irCall(
           callee = ziplineApis.requireContextual,
