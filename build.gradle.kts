@@ -7,12 +7,10 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
 import org.jetbrains.dokka.gradle.tasks.DokkaGenerateModuleTask
 import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
-import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.net.URI
 
 buildscript {
@@ -32,6 +30,7 @@ buildscript {
     classpath(libs.cklib.gradle.plugin)
     classpath(libs.sqldelight.gradle.plugin)
     classpath(libs.testDistributionGradlePlugin)
+    classpath("app.cash.zipline.build:gradle-plugin")
   }
 }
 
@@ -50,6 +49,8 @@ tasks.withType(DokkaGenerateTask::class.java) {
 allprojects {
   group = "app.cash.zipline"
   version = project.property("VERSION_NAME") as String
+
+  apply(plugin = "app.cash.zipline.build")
 
   repositories {
     mavenCentral()
@@ -164,18 +165,6 @@ allprojects {
         }
       }
     }
-  }
-
-  val javaVersion = JavaVersion.VERSION_11
-  tasks.withType(KotlinJvmCompile::class.java).configureEach {
-    compilerOptions {
-      freeCompilerArgs.add("-Xjdk-release=$javaVersion")
-      jvmTarget.set(JvmTarget.fromTarget(javaVersion.toString()))
-    }
-  }
-  tasks.withType(JavaCompile::class.java).configureEach {
-    sourceCompatibility = javaVersion.toString()
-    targetCompatibility = javaVersion.toString()
   }
 
   plugins.withId("com.vanniktech.maven.publish.base") {

@@ -15,3 +15,9 @@ include(":zipline-profiler")
 include(":zipline-testing")
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
+includeBuild("build-support") {
+  dependencySubstitution {
+    substitute(module("app.cash.zipline.build:gradle-plugin")).using(project(":"))
+  }
+}
