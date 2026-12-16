@@ -20,6 +20,7 @@ apply(plugin = "org.jetbrains.kotlin.jvm")
 
 dependencies {
   compileOnly(gradleApi())
+  compileOnly(libs.kotlin.gradle.plugin)
   compileOnly(libs.kotlin.gradle.plugin.api)
 }
 

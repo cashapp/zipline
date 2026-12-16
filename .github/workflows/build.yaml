@@ -202,7 +202,7 @@ jobs:
         run: |
           cd samples/world-clock/ios/app
           pod install
-          xcodebuild -workspace WorldClock.xcworkspace -scheme WorldClock -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+          xcodebuild -workspace WorldClock.xcworkspace -scheme WorldClock -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=latest'
 
   final-status:
     if: ${{ !cancelled() }}
