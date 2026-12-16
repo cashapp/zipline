@@ -10,7 +10,7 @@ env:
 
 jobs:
   publish:
-    runs-on: macos-latest
+    runs-on: xcode-27
 
     steps:
       - uses: actions/checkout@v7.0.1
