@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-Nothing yet!
+* Support Kotlin [2.5.0](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0).
+  * Java 17 is now required by the Kotlin compiler, but the Zipline runtime continues to target Java 11.
 
 ## [1.28.0] - 2026-09-29
 [1.28.0]: https://github.com/cashapp/zipline/releases/tag/1.28.0

@@ -1,6 +1,12 @@
+import app.cash.zipline.buildsupport.ZiplineBuildTarget
+
 plugins {
   kotlin("jvm")
   id("org.jetbrains.dokka")
+}
+
+ziplineBuild {
+  targets(ZiplineBuildTarget.BuildTools)
 }
 
 dependencies {

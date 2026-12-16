@@ -1,9 +1,10 @@
+import app.cash.zipline.buildsupport.registerAndConfigureLlvmDevDownloadTask
 import co.touchlab.cklib.gradle.CompileToBitcode
 import co.touchlab.cklib.gradle.CompileToBitcode.Language.C
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinMultiplatform
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import org.gradle.api.internal.file.copy.CopyAction
+import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.NATIVE_COMPILER_PLUGIN_CLASSPATH_CONFIGURATION_NAME
 import org.jetbrains.kotlin.gradle.plugin.PLUGIN_CLASSPATH_CONFIGURATION_NAME
@@ -87,14 +88,12 @@ kotlin {
   }
 
   linuxX64()
-  macosX64()
   macosArm64()
   iosArm64()
   iosX64()
   iosSimulatorArm64()
   tvosArm64()
   tvosSimulatorArm64()
-  tvosX64()
 
   applyDefaultHierarchyTemplate()
 
@@ -223,8 +222,24 @@ buildConfig {
   }
 }
 
+
+
 cklib {
   config.kotlinVersion = libs.versions.kotlin.get()
+
+  // https://github.com/touchlab/cklib/issues/28
+  // Point cklib at the copy of LLVM that our current version of konan has downloaded
+  // https://github.com/JetBrains/kotlin/blob/v2.5.0/gradle.properties#L101
+  val llvmName = when (val family = DefaultNativePlatform.getCurrentOperatingSystem().toFamilyName()) {
+    "windows" if DefaultNativePlatform.getCurrentArchitecture().isAmd64 -> "llvm-21-x86_64-windows-dev-150"
+    "linux" if DefaultNativePlatform.getCurrentArchitecture().isAmd64 -> "llvm-21-x86_64-linux-dev-116"
+    "macos" if DefaultNativePlatform.getCurrentArchitecture().isArm64 -> "llvm-21-aarch64-macos-dev-97"
+    else -> throw GradleException("Unsupported OS or architecture: $family ${DefaultNativePlatform.getCurrentArchitecture().name}")
+  }
+
+  val arch = DefaultNativePlatform.getCurrentArchitecture().name
+  config.llvmHome = "${System.getProperty("user.home")}/.konan/dependencies/$llvmName"
+
   create("quickjs") {
     language = C
     srcDirs = project.files(file("native/quickjs"), file("native/common"))
@@ -239,10 +254,18 @@ cklib {
         "-Wno-error=atomic-alignment",
         "-Wno-sign-compare",
         "-Wno-unused-parameter", /* for windows 32 */
-        "-D_Float16=short", // KT-69094
+        "-D_Float16=short", // KT-69094,
+        "-Wno-unused-command-line-argument",
+        "-Wno-cast-function-type-mismatch"
       )
     )
   }
+}
+
+// cklib needs the dev version of LLVM to build the native libraries.
+val llvmDownloadTask = registerAndConfigureLlvmDevDownloadTask()
+tasks.withType(CompileToBitcode::class).configureEach {
+  dependsOn(llvmDownloadTask)
 }
 
 fun quickJsVersion(): String {

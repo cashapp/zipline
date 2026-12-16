@@ -1,3 +1,4 @@
+import app.cash.zipline.buildsupport.ZiplineBuildTarget
 import com.vanniktech.maven.publish.GradlePlugin
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
@@ -8,6 +9,10 @@ plugins {
   id("com.github.gmazzo.buildconfig")
   id("org.jetbrains.dokka")
   id("com.vanniktech.maven.publish.base")
+}
+
+ziplineBuild {
+  targets(ZiplineBuildTarget.BuildTools)
 }
 
 kotlin {
