@@ -20,7 +20,7 @@ workflows:
         - 'ffurrer2/extract-release-notes@v3.1.0'
         - 'jamesives/github-pages-deploy-action@3.7.1'
         - 'mlugg/setup-zig@v2.2.1'
-        - 'softprops/action-gh-release@v3.0.5'
+        - 'softprops/action-gh-release@v3.0.6'
     '.github/workflows/verify-actions-lock.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/gh-actions-lock@verify/v0.5.1'
@@ -75,8 +75,8 @@ dependencies:
         commit: 'sha1-a421e43855164a8197daf9d8d40fe71c6996bb0d'
         owner_id: 51352484
         repo_id: 219782401
-    'softprops/action-gh-release@v3.0.5':
-        ref: 'v3.0.5'
-        commit: 'sha1-88b783939ccdbabad21b9a37510aed7fad5f2e60'
+    'softprops/action-gh-release@v3.0.6':
+        ref: 'v3.0.6'
+        commit: 'sha1-76df9a0d4636bcedaa4271df5a97749b18adabf5'
         owner_id: 2242
         repo_id: 204253808
