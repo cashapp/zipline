@@ -34,9 +34,10 @@ internal fun interface Lambda2<A, B, R> : ZiplineService {
   fun invoke(a: A, b: B): R
 }
 
-internal fun SerializersModuleBuilder.lambdaSerializers() {
+internal fun SerializersModuleBuilder.lambdaSerializers(endpoint: Endpoint) {
   contextual(Function0::class) { serializers ->
     LambdaSerializer<() -> Any?, Lambda0<Any?>>(
+      endpoint,
       ziplineServiceSerializer(Lambda0::class, serializers),
       { Lambda0(it) },
       { it::invoke },
@@ -44,6 +45,7 @@ internal fun SerializersModuleBuilder.lambdaSerializers() {
   }
   contextual(Function1::class) { serializers ->
     LambdaSerializer<(Any?) -> Any?, Lambda1<Any?, Any?>>(
+      endpoint,
       ziplineServiceSerializer(Lambda1::class, serializers),
       { Lambda1(it) },
       { it::invoke },
@@ -51,6 +53,7 @@ internal fun SerializersModuleBuilder.lambdaSerializers() {
   }
   contextual(Function2::class) { serializers ->
     LambdaSerializer<(Any?, Any?) -> Any?, Lambda2<Any?, Any?, Any?>>(
+      endpoint,
       ziplineServiceSerializer(Lambda2::class, serializers),
       { Lambda2(it) },
       { it::invoke },
@@ -59,6 +62,7 @@ internal fun SerializersModuleBuilder.lambdaSerializers() {
 }
 
 private class LambdaSerializer<F, S : ZiplineService>(
+  private val endpoint: Endpoint,
   private val delegate: KSerializer<S>,
   private val toService: (F) -> S,
   private val toFunction: (S) -> F,
@@ -70,6 +74,13 @@ private class LambdaSerializer<F, S : ZiplineService>(
   }
 
   override fun deserialize(decoder: Decoder): F {
+    // A function has no close() method. Give unscoped arguments the receiver's lifetime.
+    val receiver = endpoint.decodingService
+    if (endpoint.takeScope == null && receiver != null) {
+      return endpoint.withTakeScope(receiver.callbackScope()) {
+        toFunction(decoder.decodeSerializableValue(delegate))
+      }
+    }
     return toFunction(decoder.decodeSerializableValue(delegate))
   }
 

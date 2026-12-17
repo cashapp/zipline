@@ -68,6 +68,20 @@ internal class LambdaTest {
   }
 
   @Test
+  fun unscopedServiceOwnsItsCallbacks() = runTest {
+    val (a, b) = newEndpointPair(this)
+    val service = RealCallbackService()
+    a.bind<CallbackService>("service", object : CallbackService by service {})
+    val client = b.take<CallbackService>("service")
+    var message = ""
+    client.setCallback { message = it }
+    service.listener("hello")
+    assertEquals("hello", message)
+    client.close()
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
   fun returnedLambdaSharesTakeScope() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())

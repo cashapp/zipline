@@ -17,6 +17,7 @@ package app.cash.zipline.internal.bridge
 
 import app.cash.zipline.Call
 import app.cash.zipline.CallResult
+import app.cash.zipline.ZiplineScope
 import app.cash.zipline.ZiplineService
 import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +32,12 @@ internal class InboundService<T : ZiplineService>(
   internal val service: T,
   private val endpoint: Endpoint,
 ) {
+  private var callbackScope: ZiplineScope? = null
+
+  internal fun callbackScope(): ZiplineScope {
+    return callbackScope ?: ZiplineScope().also { callbackScope = it }
+  }
+
   fun call(
     internalCall: InternalCall,
     externalCall: Call,
@@ -50,7 +57,11 @@ internal class InboundService<T : ZiplineService>(
     }
 
     val theResult = runCatching {
-      function.call(service, internalCall.args)
+      try {
+        function.call(service, internalCall.args)
+      } finally {
+        if (function.isClose) callbackScope?.close()
+      }
     }
 
     val callResult = endpoint.callCodec.encodeResult(function, theResult)

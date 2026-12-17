@@ -111,6 +111,7 @@ internal class RealCallSerializer(
 
   override fun deserialize(decoder: Decoder): InternalCall {
     val pushedTakeScope = endpoint.takeScope
+    val pushedService = endpoint.decodingService
     try {
       return decoder.decodeStructure(descriptor) {
         var serviceName = ""
@@ -124,6 +125,7 @@ internal class RealCallSerializer(
             0 -> {
               serviceName = decodeStringElement(descriptor, index)
               inboundService = endpoint.inboundServices[serviceName]
+              endpoint.decodingService = inboundService
               endpoint.takeScope = (inboundService?.service as? ZiplineScoped)?.scope
             }
 
@@ -184,6 +186,7 @@ internal class RealCallSerializer(
       }
     } finally {
       endpoint.takeScope = pushedTakeScope
+      endpoint.decodingService = pushedService
     }
   }
 
