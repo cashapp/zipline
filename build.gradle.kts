@@ -1,23 +1,19 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
-import com.android.build.gradle.BaseExtension
 import com.diffplug.gradle.spotless.SpotlessExtension
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
-import java.net.URI
-import java.net.URL
 import kotlinx.validation.ApiValidationExtension
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
-import org.jetbrains.dokka.DokkaConfiguration.Visibility
-import org.jetbrains.dokka.gradle.AbstractDokkaTask
-import org.jetbrains.dokka.gradle.DokkaMultiModuleTask
-import org.jetbrains.dokka.gradle.DokkaTaskPartial
+import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
+import org.jetbrains.dokka.gradle.tasks.DokkaGenerateModuleTask
+import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
-import org.jetbrains.kotlin.gradle.dsl.kotlinExtension
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.tasks.KotlinJvmTest
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+import java.net.URI
 
 buildscript {
   repositories {
@@ -47,8 +43,8 @@ plugins {
 apply(plugin = "org.jetbrains.dokka")
 apply(plugin = "com.vanniktech.maven.publish.base")
 
-tasks.named("dokkaHtmlMultiModule", DokkaMultiModuleTask::class.java).configure {
-  moduleName.set("Zipline")
+tasks.withType(DokkaGenerateTask::class.java) {
+  generator.moduleName.set("Zipline")
 }
 
 allprojects {
@@ -111,11 +107,11 @@ allprojects {
     }
   }
 
-  tasks.withType<DokkaTaskPartial>().configureEach {
-    dokkaSourceSets.configureEach {
+  tasks.withType<DokkaGenerateModuleTask>().configureEach {
+    generator.dokkaSourceSets.configureEach {
       documentedVisibilities.set(setOf(
-        Visibility.PUBLIC,
-        Visibility.PROTECTED
+        VisibilityModifier.Public,
+        VisibilityModifier.Protected,
       ))
       reportUndocumented.set(false)
       jdkVersion.set(11)
@@ -131,7 +127,7 @@ allprojects {
 
       sourceLink {
         localDirectory.set(rootProject.projectDir)
-        remoteUrl.set(URL("https://github.com/cashapp/zipline/tree/trunk/"))
+        remoteUrl.set(URI("https://github.com/cashapp/zipline/tree/trunk/"))
         remoteLineSuffix.set("#L")
       }
     }
@@ -139,7 +135,7 @@ allprojects {
 
   // Workaround for https://github.com/Kotlin/dokka/issues/2977.
   // We disable the C Interop IDE metadata task when generating documentation using Dokka.
-  tasks.withType<AbstractDokkaTask> {
+  tasks.withType<DokkaGenerateModuleTask> {
     @Suppress("UNCHECKED_CAST")
     val taskClass = Class.forName("org.jetbrains.kotlin.gradle.targets.native.internal.CInteropMetadataDependencyTransformationTask") as Class<Task>
     parent?.subprojects?.forEach {
