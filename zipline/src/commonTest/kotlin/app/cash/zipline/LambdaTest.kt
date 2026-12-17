@@ -19,12 +19,12 @@ import app.cash.zipline.testing.newEndpointPair
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlinx.coroutines.Dispatchers.Unconfined
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 
 internal class LambdaTest {
   interface CallbackService : ZiplineService {
     fun setCallback(callback: (String) -> Unit)
+    fun withService(block: (CallbackService) -> String): String
     fun counter(): () -> Int
     fun combine(a: Int, b: Int, operation: ((Int, Int) -> Int)?): Int
   }
@@ -36,6 +36,8 @@ internal class LambdaTest {
     override fun setCallback(callback: (String) -> Unit) {
       listener = callback
     }
+
+    override fun withService(block: (CallbackService) -> String) = block(RealCallbackService())
 
     override fun counter(): () -> Int {
       var count = 0
@@ -49,7 +51,7 @@ internal class LambdaTest {
   }
 
   @Test
-  fun callbackOutlivesCall() = runBlocking(Unconfined) {
+  fun callbackOutlivesCall() = runTest {
     val (a, b) = newEndpointPair(this)
     val service = RealCallbackService()
     a.bind<CallbackService>("service", service)
@@ -63,11 +65,10 @@ internal class LambdaTest {
     client.close()
     assertEquals(emptySet(), b.serviceNames)
     assertFailsWith<IllegalStateException> { service.listener("three") }
-    Unit
   }
 
   @Test
-  fun returnedLambdaSharesTakeScope() = runBlocking(Unconfined) {
+  fun returnedLambdaSharesTakeScope() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())
     val scope = ZiplineScope()
@@ -81,11 +82,29 @@ internal class LambdaTest {
   }
 
   @Test
-  fun nullableBinaryOperation() = runBlocking(Unconfined) {
+  fun callbackReceivesServiceByReference() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val scope = ZiplineScope()
+    val client = b.take<CallbackService>("service", scope)
+    val result = client.withService { service ->
+      service.use { it.combine(1, 2, null).toString() }
+    }
+    assertEquals("0", result)
+    scope.close()
+    assertEquals(emptySet(), a.serviceNames)
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
+  fun nullableBinaryOperation() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())
     val client = b.take<CallbackService>("service")
     assertEquals(0, client.combine(5, 3, null))
+    assertFailsWith<ZiplineException> {
+      client.combine(5, 3) { _, _ -> error("boom") }
+    }
     assertEquals(2, client.combine(5, 3) { x, y -> x - y })
     client.close()
     assertEquals(emptySet(), b.serviceNames)
