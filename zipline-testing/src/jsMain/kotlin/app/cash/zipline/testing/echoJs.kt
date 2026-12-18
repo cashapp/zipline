@@ -45,6 +45,20 @@ fun prepareJsBridges() {
 }
 
 @JsExport
+fun prepareLambdaBridge() {
+  zipline.bind<LambdaEchoService>("lambda", object : LambdaEchoService {
+    override fun decorate(prefix: String, block: (String) -> String): (String) -> String {
+      return { message -> prefix + block(message) }
+    }
+
+    override suspend fun echo(
+      request: EchoRequest,
+      block: suspend (EchoRequest) -> EchoResponse,
+    ) = block(request)
+  })
+}
+
+@JsExport
 fun callSupService(message: String): String {
   val supService = zipline.take<EchoService>("supService")
   val echoResponse = supService.echo(EchoRequest(message))
