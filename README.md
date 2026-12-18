@@ -103,6 +103,23 @@ encode and decode values passed across the boundary.
 Interface types that extend from `ZiplineService` are pass-by-reference: the receiver may call
 methods on a live instance.
 
+You can pass or return non-suspending functions with up to two parameters. For example, a
+service can keep a callback and invoke it multiple times after `setCallback()` returns.
+
+```kotlin
+interface HelloService : ZiplineService {
+  fun setCallback(callback: (String) -> Unit)
+}
+```
+
+The function runs on the side that supplied it. Its parameters and result follow the same
+serialization rules as service methods.
+
+A callback passed to a `ZiplineScoped` service belongs to that service's scope. Otherwise,
+Zipline releases it when the receiving service closes. Replacing a callback doesn't release
+the previous one early. For returned functions, pass a `ZiplineScope` to `take()` and close
+the scope when you're done with the functions.
+
 Interface functions may be suspending. Internally Zipline implements `setTimeout()` to make
 asynchronous code work as it's supposed to in Kotlin/JS.
 
