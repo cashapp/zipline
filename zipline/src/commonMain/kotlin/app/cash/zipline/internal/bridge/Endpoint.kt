@@ -86,7 +86,6 @@ internal class Endpoint internal constructor(
           ),
         )
       }
-      lambdaSerializers(this@Endpoint)
       include(userSerializersModule)
     }
   }

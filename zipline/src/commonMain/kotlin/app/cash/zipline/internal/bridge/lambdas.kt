@@ -18,47 +18,61 @@ package app.cash.zipline.internal.bridge
 import app.cash.zipline.ZiplineService
 import app.cash.zipline.ziplineServiceSerializer
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.modules.SerializersModuleBuilder
+import kotlinx.serialization.modules.SerializersModule
 
-internal fun interface Lambda0<R> : ZiplineService {
-  fun invoke(): R
+internal fun interface LambdaService<A, R> : ZiplineService {
+  fun invoke(args: A): R
 }
 
-internal fun interface Lambda1<A, R> : ZiplineService {
-  fun invoke(a: A): R
+internal fun interface SuspendingLambdaService<A, R> : ZiplineService {
+  suspend fun invoke(args: A): R
 }
 
-internal fun interface Lambda2<A, B, R> : ZiplineService {
-  fun invoke(a: A, b: B): R
+@PublishedApi
+internal fun <F> SerializersModule.lambdaSerializer(
+  serializers: List<KSerializer<*>>,
+  invoke: (F, List<*>) -> Any?,
+  wrap: ((List<*>) -> Any?) -> F,
+): KSerializer<F> {
+  return LambdaSerializer<F, LambdaService<List<*>, Any?>>(
+    endpoint(),
+    ziplineServiceSerializer(LambdaService::class, serviceSerializers(serializers)),
+    { function -> LambdaService { args -> invoke(function, args) } },
+    { wrap(it::invoke) },
+  )
 }
 
-internal fun SerializersModuleBuilder.lambdaSerializers(endpoint: Endpoint) {
-  contextual(Function0::class) { serializers ->
-    LambdaSerializer<() -> Any?, Lambda0<Any?>>(
-      endpoint,
-      ziplineServiceSerializer(Lambda0::class, serializers),
-      { Lambda0(it) },
-      { it::invoke },
-    )
+@PublishedApi
+internal fun <F> SerializersModule.suspendingLambdaSerializer(
+  serializers: List<KSerializer<*>>,
+  invoke: suspend (F, List<*>) -> Any?,
+  wrap: (suspend (List<*>) -> Any?) -> F,
+): KSerializer<F> {
+  return LambdaSerializer<F, SuspendingLambdaService<List<*>, Any?>>(
+    endpoint(),
+    ziplineServiceSerializer(SuspendingLambdaService::class, serviceSerializers(serializers)),
+    { function -> SuspendingLambdaService { args -> invoke(function, args) } },
+    { wrap(it::invoke) },
+  )
+}
+
+private fun SerializersModule.endpoint(): Endpoint {
+  return (requireContextual<PassByReference>(PassByReference::class, emptyList())
+    as PassByReferenceSerializer).endpoint
+}
+
+// The endpoint caches service types by serial name. Distinguish different argument lists even
+// when their functions return the same type.
+private fun serviceSerializers(serializers: List<KSerializer<*>>): List<KSerializer<*>> {
+  val parameters = serializers.dropLast(1)
+  val args = ArgsListSerializer(parameters)
+  val arguments = object : KSerializer<List<*>> by args {
+    override val descriptor = SerialDescriptor(serialName("Args", parameters), args.descriptor)
   }
-  contextual(Function1::class) { serializers ->
-    LambdaSerializer<(Any?) -> Any?, Lambda1<Any?, Any?>>(
-      endpoint,
-      ziplineServiceSerializer(Lambda1::class, serializers),
-      { Lambda1(it) },
-      { it::invoke },
-    )
-  }
-  contextual(Function2::class) { serializers ->
-    LambdaSerializer<(Any?, Any?) -> Any?, Lambda2<Any?, Any?, Any?>>(
-      endpoint,
-      ziplineServiceSerializer(Lambda2::class, serializers),
-      { Lambda2(it) },
-      { it::invoke },
-    )
-  }
+  return listOf(arguments, serializers.last())
 }
 
 private class LambdaSerializer<F, S : ZiplineService>(
