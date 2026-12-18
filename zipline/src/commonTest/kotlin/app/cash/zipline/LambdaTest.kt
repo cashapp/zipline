@@ -17,6 +17,7 @@ package app.cash.zipline
 
 import app.cash.zipline.testing.newEndpointPair
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
@@ -62,9 +63,10 @@ internal class LambdaTest {
     service.listener("two")
     assertEquals(listOf("one", "two"), messages)
 
-    client.close()
+    service.scope.close()
     assertEquals(emptySet(), b.serviceNames)
     assertFailsWith<IllegalStateException> { service.listener("three") }
+    client.close()
   }
 
   @Test
@@ -116,9 +118,10 @@ internal class LambdaTest {
     a.bind<CallbackService>("service", RealCallbackService())
     val client = b.take<CallbackService>("service")
     assertEquals(0, client.combine(5, 3, null))
-    assertFailsWith<ZiplineException> {
+    val exception = assertFailsWith<ZiplineException> {
       client.combine(5, 3) { _, _ -> error("boom") }
     }
+    assertContains(exception.toString(), "boom")
     assertEquals(2, client.combine(5, 3) { x, y -> x - y })
     client.close()
     assertEquals(emptySet(), b.serviceNames)
