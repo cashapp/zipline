@@ -20,12 +20,20 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 
 internal class LambdaTest {
   interface CallbackService : ZiplineService {
     fun setCallback(callback: (String) -> Unit)
     fun withService(block: (CallbackService) -> String): String
+    fun format(block: (String, Int, Boolean, Long) -> String): String
+    suspend fun compute(block: suspend (Int) -> Int): Int
+    fun deferredCounter(): suspend () -> Int
     fun counter(): () -> Int
     fun combine(a: Int, b: Int, operation: ((Int, Int) -> Int)?): Int
   }
@@ -39,6 +47,19 @@ internal class LambdaTest {
     }
 
     override fun withService(block: (CallbackService) -> String) = block(RealCallbackService())
+
+    override fun format(block: (String, Int, Boolean, Long) -> String) =
+      block("value", 2, true, 9L)
+
+    override suspend fun compute(block: suspend (Int) -> Int) = block(5)
+
+    override fun deferredCounter(): suspend () -> Int {
+      var count = 0
+      return {
+        yield()
+        ++count
+      }
+    }
 
     override fun counter(): () -> Int {
       var count = 0
@@ -108,6 +129,56 @@ internal class LambdaTest {
     }
     assertEquals("0", result)
     scope.close()
+    assertEquals(emptySet(), a.serviceNames)
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
+  fun heterogeneousParameters() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val client = b.take<CallbackService>("service")
+    assertEquals("value 2 true 9", client.format { s, i, flag, l -> "$s $i $flag $l" })
+    client.close()
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
+  fun suspendingFunctionsWorkInBothDirections() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val scope = ZiplineScope()
+    val client = b.take<CallbackService>("service", scope)
+    assertEquals(10, client.compute { yield(); it * 2 })
+    val counter = client.deferredCounter()
+    assertEquals(1, counter())
+    assertEquals(2, counter())
+    scope.close()
+    assertEquals(emptySet(), a.serviceNames)
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
+  fun cancellationReachesCallback() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val client = b.take<CallbackService>("service")
+    val started = CompletableDeferred<Unit>()
+    val finished = CompletableDeferred<Unit>()
+    val call = async {
+      client.compute {
+        started.complete(Unit)
+        try {
+          awaitCancellation()
+        } finally {
+          finished.complete(Unit)
+        }
+      }
+    }
+    started.await()
+    call.cancelAndJoin()
+    finished.await()
+    client.close()
     assertEquals(emptySet(), a.serviceNames)
     assertEquals(emptySet(), b.serviceNames)
   }
