@@ -31,11 +31,16 @@ internal class LambdaTest {
   interface CallbackService : ZiplineService {
     fun setCallback(callback: (String) -> Unit)
     fun withService(block: (CallbackService) -> String): String
+    fun withCounter(block: (Counter) -> String): String
     fun format(block: (String, Int, Boolean, Long) -> String): String
     suspend fun compute(block: suspend (Int) -> Int): Int
-    fun deferredCounter(): suspend () -> Int
+    suspend fun deferredCounter(): suspend () -> Int
     fun counter(): () -> Int
     fun combine(a: Int, b: Int, operation: ((Int, Int) -> Int)?): Int
+  }
+
+  interface Counter : ZiplineService {
+    fun count(): Int
   }
 
   class RealCallbackService : CallbackService, ZiplineScoped {
@@ -48,12 +53,17 @@ internal class LambdaTest {
 
     override fun withService(block: (CallbackService) -> String) = block(RealCallbackService())
 
+    override fun withCounter(block: (Counter) -> String) = block(object : Counter {
+      override fun count() = 42
+    })
+
     override fun format(block: (String, Int, Boolean, Long) -> String) =
       block("value", 2, true, 9L)
 
     override suspend fun compute(block: suspend (Int) -> Int) = block(5)
 
-    override fun deferredCounter(): suspend () -> Int {
+    override suspend fun deferredCounter(): suspend () -> Int {
+      yield()
       var count = 0
       return {
         yield()
@@ -112,6 +122,7 @@ internal class LambdaTest {
     val client = b.take<CallbackService>("service", scope)
     val counter = client.counter()
     assertEquals(1, counter())
+    client.close()
     assertEquals(2, counter())
 
     scope.close()
@@ -140,6 +151,7 @@ internal class LambdaTest {
       service.use { it.combine(1, 2, null).toString() }
     }
     assertEquals("0", result)
+    assertEquals("42", client.withCounter { counter -> counter.use { it.count().toString() } })
     scope.close()
     assertEquals(emptySet(), a.serviceNames)
     assertEquals(emptySet(), b.serviceNames)

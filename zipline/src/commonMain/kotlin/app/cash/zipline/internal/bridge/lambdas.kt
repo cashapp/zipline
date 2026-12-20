@@ -60,30 +60,27 @@ internal fun <F> suspendingLambdaSerializer(
 // when their functions return the same type.
 private fun serviceSerializers(serializers: List<KSerializer<*>>): List<KSerializer<*>> {
   val parameters = serializers.dropLast(1)
-  val args = ArgsListSerializer(parameters)
-  val arguments = object : KSerializer<List<*>> by args {
-    override val descriptor = SerialDescriptor(serialName("Args", parameters), args.descriptor)
-  }
-  return listOf(arguments, serializers.last())
+  val args = ArgsListSerializer(parameters, serialName("Args", parameters))
+  return listOf(args, serializers.last())
 }
 
 private class LambdaSerializer<F, S : ZiplineService>(
-  private val delegate: KSerializer<S>,
+  delegate: KSerializer<S>,
   private val toService: (F) -> S,
   private val toFunction: (S) -> F,
 ) : KSerializer<F> {
-  override val descriptor = delegate.descriptor
+  private val adapter = delegate as ZiplineServiceAdapter<S>
+  override val descriptor = SerialDescriptor(adapter.serialName, adapter.descriptor)
 
   override fun serialize(encoder: Encoder, value: F) {
-    encoder.encodeSerializableValue(delegate, toService(value))
+    encoder.encodeSerializableValue(adapter, toService(value))
   }
 
   override fun deserialize(decoder: Decoder): F {
-    val adapter = delegate as ZiplineServiceAdapter<S>
     return toFunction(adapter.deserialize(decoder, isCallback = true))
   }
 
-  override fun equals(other: Any?) = other is LambdaSerializer<*, *> && other.delegate == delegate
+  override fun equals(other: Any?) = other is LambdaSerializer<*, *> && other.adapter == adapter
 
-  override fun hashCode() = delegate.hashCode()
+  override fun hashCode() = adapter.hashCode()
 }

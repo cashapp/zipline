@@ -233,10 +233,14 @@ internal class RealCallSerializer(
   }
 }
 
-internal class ArgsListSerializer(
+internal data class ArgsListSerializer(
   internal val serializers: List<KSerializer<*>>,
+  private val serialName: String? = null,
 ) : KSerializer<List<*>> {
-  override val descriptor = argsListDescriptor
+  override val descriptor = when (serialName) {
+    null -> argsListDescriptor
+    else -> SerialDescriptor(serialName, argsListDescriptor)
+  }
 
   override fun serialize(encoder: Encoder, value: List<*>) {
     check(value.size == serializers.size)

@@ -89,7 +89,7 @@ internal fun serialName(typeName: String, serializers: List<KSerializer<*>>): St
   return buildString {
     append(typeName)
     serializers.joinTo(this, separator = ",", prefix = "<", postfix = ">") {
-      descriptorName(it.descriptor)
+      if (it is ZiplineServiceAdapter<*>) it.serialName else descriptorName(it.descriptor)
     }
   }
 }
