@@ -125,7 +125,7 @@ actual class Zipline private constructor(
   @PublishedApi
   internal fun <T : ZiplineService> take(
     name: String,
-    scope: ZiplineScope = ZiplineScope(),
+    scope: ZiplineScope = ZiplineScope(implicit = true),
     adapter: ZiplineServiceAdapter<T>,
   ): T {
     check(this.scope.isActive) { "closed" }

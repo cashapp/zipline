@@ -52,9 +52,11 @@ internal abstract class ZiplineServiceAdapter<T : ZiplineService> : KSerializer<
     contextualSerializer.serialize(encoder, SendByReference(value, this))
   }
 
-  override fun deserialize(decoder: Decoder): T {
+  override fun deserialize(decoder: Decoder): T = deserialize(decoder, isCallback = false)
+
+  internal fun deserialize(decoder: Decoder, isCallback: Boolean): T {
     val reference = contextualSerializer.deserialize(decoder) as ReceiveByReference
-    return reference.take(this)
+    return reference.take(this, isCallback)
   }
 
   override fun equals(other: Any?) = other is ZiplineServiceAdapter<*> &&

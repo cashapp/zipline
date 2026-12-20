@@ -141,7 +141,7 @@ internal class Endpoint internal constructor(
   @Suppress("UNUSED_PARAMETER") // Parameter is used by the compiler plug-in.
   fun <T : ZiplineService> take(
     name: String,
-    scope: ZiplineScope = ZiplineScope(),
+    scope: ZiplineScope = ZiplineScope(implicit = true),
   ): T {
     error("unexpected call to Endpoint.take: is the Zipline plugin configured?")
   }
@@ -149,7 +149,7 @@ internal class Endpoint internal constructor(
   @PublishedApi
   internal fun <T : ZiplineService> take(
     name: String,
-    scope: ZiplineScope = ZiplineScope(),
+    scope: ZiplineScope = ZiplineScope(implicit = true),
     adapter: ZiplineServiceAdapter<T>,
   ): T {
     // Detect leaked old services when creating new services.

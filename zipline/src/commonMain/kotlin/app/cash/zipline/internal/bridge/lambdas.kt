@@ -21,7 +21,6 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlinx.serialization.modules.SerializersModule
 
 internal fun interface LambdaService<A, R> : ZiplineService {
   fun invoke(args: A): R
@@ -32,13 +31,12 @@ internal fun interface SuspendingLambdaService<A, R> : ZiplineService {
 }
 
 @PublishedApi
-internal fun <F> SerializersModule.lambdaSerializer(
+internal fun <F> lambdaSerializer(
   serializers: List<KSerializer<*>>,
   invoke: (F, List<*>) -> Any?,
   wrap: ((List<*>) -> Any?) -> F,
 ): KSerializer<F> {
   return LambdaSerializer<F, LambdaService<List<*>, Any?>>(
-    endpoint(),
     ziplineServiceSerializer(LambdaService::class, serviceSerializers(serializers)),
     { function -> LambdaService { args -> invoke(function, args) } },
     { wrap(it::invoke) },
@@ -46,22 +44,16 @@ internal fun <F> SerializersModule.lambdaSerializer(
 }
 
 @PublishedApi
-internal fun <F> SerializersModule.suspendingLambdaSerializer(
+internal fun <F> suspendingLambdaSerializer(
   serializers: List<KSerializer<*>>,
   invoke: suspend (F, List<*>) -> Any?,
   wrap: (suspend (List<*>) -> Any?) -> F,
 ): KSerializer<F> {
   return LambdaSerializer<F, SuspendingLambdaService<List<*>, Any?>>(
-    endpoint(),
     ziplineServiceSerializer(SuspendingLambdaService::class, serviceSerializers(serializers)),
     { function -> SuspendingLambdaService { args -> invoke(function, args) } },
     { wrap(it::invoke) },
   )
-}
-
-private fun SerializersModule.endpoint(): Endpoint {
-  return (requireContextual<PassByReference>(PassByReference::class, emptyList())
-    as PassByReferenceSerializer).endpoint
 }
 
 // The endpoint caches service types by serial name. Distinguish different argument lists even
@@ -76,7 +68,6 @@ private fun serviceSerializers(serializers: List<KSerializer<*>>): List<KSeriali
 }
 
 private class LambdaSerializer<F, S : ZiplineService>(
-  private val endpoint: Endpoint,
   private val delegate: KSerializer<S>,
   private val toService: (F) -> S,
   private val toFunction: (S) -> F,
@@ -88,14 +79,8 @@ private class LambdaSerializer<F, S : ZiplineService>(
   }
 
   override fun deserialize(decoder: Decoder): F {
-    // A function has no close() method. Give unscoped arguments the receiver's lifetime.
-    val receiver = endpoint.decodingService
-    if (endpoint.takeScope == null && receiver != null) {
-      return endpoint.withTakeScope(receiver.callbackScope()) {
-        toFunction(decoder.decodeSerializableValue(delegate))
-      }
-    }
-    return toFunction(decoder.decodeSerializableValue(delegate))
+    val adapter = delegate as ZiplineServiceAdapter<S>
+    return toFunction(adapter.deserialize(decoder, isCallback = true))
   }
 
   override fun equals(other: Any?) = other is LambdaSerializer<*, *> && other.delegate == delegate

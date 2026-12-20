@@ -33,8 +33,15 @@ internal class ReceiveByReference(
   var name: String,
   var endpoint: Endpoint,
 ) : PassByReference {
-  fun <T : ZiplineService> take(adapter: ZiplineServiceAdapter<T>): T {
-    val scope = endpoint.takeScope ?: ZiplineScope()
+  fun <T : ZiplineService> take(adapter: ZiplineServiceAdapter<T>, isCallback: Boolean): T {
+    // An explicit scope owns all references. Without one, only functions need an owner:
+    // other services have their own close() and may outlive the service that passed them.
+    val owner = endpoint.takeScope
+    val scope = when {
+      isCallback -> owner ?: checkNotNull(endpoint.decodingService).callbackScope()
+      owner != null && !owner.implicit -> owner
+      else -> ZiplineScope(implicit = true)
+    }
     return endpoint.take(name, scope, adapter)
   }
 }

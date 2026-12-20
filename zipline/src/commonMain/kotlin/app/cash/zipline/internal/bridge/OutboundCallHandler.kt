@@ -92,6 +92,7 @@ internal class OutboundCallHandler(
       if (serviceState.closed) return Unit // ZiplineService.close() is idempotent.
       serviceState.closed = true
       scope.remove(this)
+      if (scope.implicit) scope.close()
     } else {
       check(!serviceState.closed) {
         """

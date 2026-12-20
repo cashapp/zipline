@@ -119,6 +119,18 @@ internal class LambdaTest {
   }
 
   @Test
+  fun returnedLambdaWithoutExplicitScopeClosesWithService() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val client = b.take<CallbackService>("service")
+    val counter = client.counter()
+    assertEquals(1, counter())
+    client.close()
+    assertEquals(emptySet(), a.serviceNames)
+    assertFailsWith<IllegalStateException> { counter() }
+  }
+
+  @Test
   fun callbackReceivesServiceByReference() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())
@@ -149,7 +161,11 @@ internal class LambdaTest {
     a.bind<CallbackService>("service", RealCallbackService())
     val scope = ZiplineScope()
     val client = b.take<CallbackService>("service", scope)
-    assertEquals(10, client.compute { yield(); it * 2 })
+    val doubled = client.compute {
+      yield()
+      it * 2
+    }
+    assertEquals(10, doubled)
     val counter = client.deferredCounter()
     assertEquals(1, counter())
     assertEquals(2, counter())

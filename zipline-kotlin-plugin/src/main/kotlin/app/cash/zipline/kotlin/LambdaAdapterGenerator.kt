@@ -55,16 +55,15 @@ internal class LambdaAdapterGenerator(
   private val parameters = List(arity) { any }
   private fun function(n: Int) = if (suspending) builtIns.suspendFunctionN(n) else builtIns.functionN(n)
 
-  fun generate(module: IrValueParameter, serializers: IrExpression, builder: IrBuilderWithScope): IrExpression =
+  fun generate(serializers: IrExpression, builder: IrBuilderWithScope): IrExpression =
     with(builder) {
       val functionType = function(arity).typeWith(parameters + any)
       val callType = function(1).typeWith(list, any)
       val factory = apis.lambdaSerializer(suspending)
       irCall(factory, apis.kSerializer.starProjectedType).apply {
         typeArguments[0] = functionType
-        arguments[0] = irGet(module)
-        arguments[1] = serializers
-        arguments[2] = lambda(listOf(functionType, list), any, suspending) { (f, args) ->
+        arguments[0] = serializers
+        arguments[1] = lambda(listOf(functionType, list), any, suspending) { (f, args) ->
           irCall(invoke(arity), any).apply {
             dispatchReceiver = irGet(f)
             for (i in 0 until arity) {
@@ -75,7 +74,7 @@ internal class LambdaAdapterGenerator(
             }
           }
         }
-        arguments[3] = lambda(listOf(callType), functionType, false) { (call) ->
+        arguments[2] = lambda(listOf(callType), functionType, false) { (call) ->
           lambda(parameters, any, suspending) { args ->
             irCall(invoke(1), any).apply {
               dispatchReceiver = irGet(call)

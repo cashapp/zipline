@@ -232,7 +232,7 @@ internal class BridgedInterface(
           ziplineApis,
           arity,
           suspending = classId == StandardClassIds.SuspendFunctionN(arity),
-        ).generate(serializersModuleParameter, parameterList, this)
+        ).generate(parameterList, this)
         wrapWithNullableSerializerIfNeeded(type, serializer, ziplineApis.nullableSerializer)
       }
 
