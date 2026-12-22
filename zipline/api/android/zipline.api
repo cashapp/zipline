@@ -440,6 +440,11 @@ public final class app/cash/zipline/internal/bridge/InternalSerializersKt {
 	public static final fun requireContextual (Lkotlinx/serialization/modules/SerializersModule;Lkotlin/reflect/KClass;Ljava/util/List;)Lkotlinx/serialization/KSerializer;
 }
 
+public final class app/cash/zipline/internal/bridge/LambdasKt {
+	public static final fun lambdaSerializer (Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lkotlinx/serialization/KSerializer;
+	public static final fun suspendingLambdaSerializer (Ljava/util/List;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;)Lkotlinx/serialization/KSerializer;
+}
+
 public final class app/cash/zipline/internal/bridge/LenientUnitSerializer : kotlinx/serialization/KSerializer {
 	public static final field INSTANCE Lapp/cash/zipline/internal/bridge/LenientUnitSerializer;
 	public fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
