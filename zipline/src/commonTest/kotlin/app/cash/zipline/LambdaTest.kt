@@ -142,6 +142,26 @@ internal class LambdaTest {
   }
 
   @Test
+  fun closingAliasReleasesOnlyFunctionsOwnedByTheService() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val client = b.take<CallbackService>("service")
+    val scope = ZiplineScope()
+    val alias = client.withScope(scope)
+    val owned = client.counter()
+    val suspended = client.deferredCounter()
+    val independent = alias.counter()
+
+    alias.close()
+    client.close()
+    assertFailsWith<IllegalStateException> { owned() }
+    assertFailsWith<IllegalStateException> { suspended() }
+    assertEquals(1, independent())
+    scope.close()
+    assertEquals(emptySet(), a.serviceNames)
+  }
+
+  @Test
   fun callbackReceivesServiceByReference() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())
