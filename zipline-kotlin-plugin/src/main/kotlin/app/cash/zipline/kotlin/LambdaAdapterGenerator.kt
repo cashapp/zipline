@@ -41,7 +41,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 
 /**
  * Adapts a Kotlin function to the bridge's argument list in both directions. For example,
- * a binary function needs { f, args -> f(args[0], args[1]) } and { call -> { a, b -> call(listOf(a, b)) } }.
+ * a binary function needs `{ f, args -> f(args[0], args[1]) }` to call the original function and
+ * `{ call -> { a, b -> call(listOf(a, b)) } }` to invoke it remotely.
  */
 internal class LambdaAdapterGenerator(
   private val context: IrPluginContext,
@@ -53,12 +54,16 @@ internal class LambdaAdapterGenerator(
   private val any = builtIns.anyNType
   private val list = builtIns.listClass.typeWith(any)
   private val parameters = List(arity) { any }
-  private fun function(n: Int) = if (suspending) builtIns.suspendFunctionN(n) else builtIns.functionN(n)
+  private val functionType = function(arity).typeWith(parameters + any)
+  private val callType = function(1).typeWith(list, any)
+
+  private fun function(n: Int) = when {
+    suspending -> builtIns.suspendFunctionN(n)
+    else -> builtIns.functionN(n)
+  }
 
   fun generate(serializers: IrExpression, builder: IrBuilderWithScope): IrExpression =
     with(builder) {
-      val functionType = function(arity).typeWith(parameters + any)
-      val callType = function(1).typeWith(list, any)
       val factory = apis.lambdaSerializer(suspending)
       irCall(factory, apis.kSerializer.starProjectedType).apply {
         typeArguments[0] = functionType
@@ -93,7 +98,7 @@ internal class LambdaAdapterGenerator(
   private fun IrBuilderWithScope.lambda(
     inputs: List<IrType>,
     output: IrType,
-    suspend: Boolean,
+    isSuspending: Boolean,
     body: IrBuilderWithScope.(List<IrValueParameter>) -> IrExpression,
   ): IrExpression {
     val declaration = context.irFactory.buildFun {
@@ -101,16 +106,23 @@ internal class LambdaAdapterGenerator(
       visibility = DescriptorVisibilities.LOCAL
       origin = IrDeclarationOrigin.LOCAL_FUNCTION_FOR_LAMBDA
       returnType = output
-      isSuspend = suspend
+      isSuspend = isSuspending
     }
     declaration.parent = scope.scopeOwnerSymbol.owner as IrDeclarationParent
     inputs.forEachIndexed { i, type -> declaration.addValueParameter(Name.identifier("p$i"), type) }
     declaration.irFunctionBody(context, declaration.symbol) {
       +irReturn(body(declaration.parameters))
     }
-    val klass = if (suspend) builtIns.suspendFunctionN(inputs.size) else builtIns.functionN(inputs.size)
+    val klass = when {
+      isSuspending -> builtIns.suspendFunctionN(inputs.size)
+      else -> builtIns.functionN(inputs.size)
+    }
     return IrFunctionExpressionImpl(
-      startOffset, endOffset, klass.typeWith(inputs + output), declaration, IrStatementOrigin.LAMBDA,
+      startOffset = startOffset,
+      endOffset = endOffset,
+      type = klass.typeWith(inputs + output),
+      function = declaration,
+      origin = IrStatementOrigin.LAMBDA,
     )
   }
 }
