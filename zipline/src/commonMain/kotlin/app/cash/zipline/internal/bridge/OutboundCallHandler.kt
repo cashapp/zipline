@@ -90,9 +90,7 @@ internal class OutboundCallHandler(
   ): Any? {
     if (function.isClose) {
       if (serviceState.closed) return Unit // ZiplineService.close() is idempotent.
-      serviceState.closed = true
-      scope.remove(this)
-      if (scope.implicit) scope.close()
+      serviceState.close()
     } else {
       check(!serviceState.closed) {
         """
@@ -225,6 +223,17 @@ internal class OutboundCallHandler(
    */
   class ServiceState {
     var closed = false
+
+    // withScope() changes where results go, never which handle owns the service.
+    internal var owner: OutboundCallHandler? = null
+
+    internal fun close() {
+      closed = true
+      val original = owner ?: return
+      owner = null
+      original.scope.remove(original)
+      if (original.scope.implicit) original.scope.close()
+    }
   }
 
   private inner class RealSuspendCallback<R> :

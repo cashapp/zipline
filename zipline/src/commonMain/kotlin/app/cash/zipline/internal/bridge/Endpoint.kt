@@ -160,6 +160,7 @@ internal class Endpoint internal constructor(
     val result = callHandler.outboundService<T>()
     if (result.usesScope()) {
       scope.add(callHandler)
+      callHandler.serviceState.owner = callHandler
     }
     eventListener.takeService(name, result)
     trackLeaks(this, name, callHandler, result)
