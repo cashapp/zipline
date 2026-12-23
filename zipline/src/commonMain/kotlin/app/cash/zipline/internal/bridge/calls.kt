@@ -18,7 +18,6 @@ package app.cash.zipline.internal.bridge
 import app.cash.zipline.CallResult
 import app.cash.zipline.ZiplineApiMismatchException
 import app.cash.zipline.ZiplineFunction
-import app.cash.zipline.ZiplineScoped
 import app.cash.zipline.ZiplineService
 import app.cash.zipline.ziplineServiceSerializer
 import kotlinx.serialization.KSerializer
@@ -111,7 +110,6 @@ internal class RealCallSerializer(
 
   override fun deserialize(decoder: Decoder): InternalCall {
     val pushedTakeScope = endpoint.takeScope
-    val pushedService = endpoint.decodingService
     try {
       return decoder.decodeStructure(descriptor) {
         var serviceName = ""
@@ -125,8 +123,7 @@ internal class RealCallSerializer(
             0 -> {
               serviceName = decodeStringElement(descriptor, index)
               inboundService = endpoint.inboundServices[serviceName]
-              endpoint.decodingService = inboundService
-              endpoint.takeScope = (inboundService?.service as? ZiplineScoped)?.scope
+              endpoint.takeScope = inboundService?.takeScope
             }
 
             1 -> {
@@ -186,7 +183,6 @@ internal class RealCallSerializer(
       }
     } finally {
       endpoint.takeScope = pushedTakeScope
-      endpoint.decodingService = pushedService
     }
   }
 

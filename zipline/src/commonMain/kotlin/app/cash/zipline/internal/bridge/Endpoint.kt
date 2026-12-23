@@ -51,7 +51,6 @@ internal class Endpoint internal constructor(
     get() = inboundServices.keys.toSet()
 
   internal var takeScope: ZiplineScope? = null
-  internal var decodingService: InboundService<*>? = null
 
   /** This uses both Zipline-provided serializers and user-provided serializers. */
   internal val json: Json = Json {
