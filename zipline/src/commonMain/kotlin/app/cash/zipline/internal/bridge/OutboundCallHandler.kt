@@ -215,6 +215,18 @@ internal class OutboundCallHandler(
       .getOrThrow()
   }
 
+  internal fun afterGc() {
+    if (serviceState.closed) return
+    if (serviceState.isFunction) {
+      // The reference queue may be drained by another Zipline. Close on our own dispatcher.
+      endpoint.scope.launch {
+        if (!serviceState.closed) outboundService<ZiplineService>().close()
+      }
+    } else {
+      endpoint.eventListener.serviceLeaked(serviceName)
+    }
+  }
+
   override fun toString() = serviceName
 
   /**
@@ -225,14 +237,22 @@ internal class OutboundCallHandler(
     var closed = false
 
     // withScope() changes where results go, never which handle owns the service.
-    internal var owner: OutboundCallHandler? = null
+    private var owner: OutboundCallHandler? = null
+    internal var isFunction = false
+      private set
+
+    internal fun register(handler: OutboundCallHandler, service: ZiplineService) {
+      handler.scope.add(handler)
+      owner = handler
+      isFunction = service is LambdaService<*, *> || service is SuspendingLambdaService<*, *>
+    }
 
     internal fun close() {
       closed = true
       val original = owner ?: return
       owner = null
       original.scope.remove(original)
-      if (original.scope.implicit) original.scope.close()
+      if (!isFunction && original.scope.implicit) original.scope.close()
     }
   }
 
