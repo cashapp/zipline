@@ -40,10 +40,7 @@ internal class CallCodec(
   /** This list collects service names as they're encoded, including members of other types. */
   val encodedServiceNames = mutableListOf<String>()
 
-  /**
-   * The most-recently received inbound call. Due to reentrant calls it's possible that this isn't
-   * the currently-executing call.
-   */
+  /** The current inbound call, restored on return so we don't retain its arguments. */
   var lastInboundCall: Call? = null
 
   var nextOutboundCallCallback: ((Call) -> Unit)? = null

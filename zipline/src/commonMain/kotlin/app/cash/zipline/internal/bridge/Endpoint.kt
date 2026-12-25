@@ -93,21 +93,26 @@ internal class Endpoint internal constructor(
 
   val inboundChannel = object : CallChannel {
     override fun call(callJson: String): String {
-      val internalCall = callCodec.decodeCall(callJson)
-      val inboundService = internalCall.inboundService!!
-      val externalCall = callCodec.lastInboundCall!!
+      val previousCall = callCodec.lastInboundCall
+      try {
+        val internalCall = callCodec.decodeCall(callJson)
+        val inboundService = internalCall.inboundService!!
+        val externalCall = callCodec.lastInboundCall!!
 
-      return when {
-        internalCall.suspendCallback != null -> inboundService.callSuspending(
-          internalCall,
-          externalCall,
-          internalCall.suspendCallback,
-        )
+        return when {
+          internalCall.suspendCallback != null -> inboundService.callSuspending(
+            internalCall,
+            externalCall,
+            internalCall.suspendCallback,
+          )
 
-        else -> inboundService.call(
-          internalCall,
-          externalCall,
-        )
+          else -> inboundService.call(
+            internalCall,
+            externalCall,
+          )
+        }
+      } finally {
+        callCodec.lastInboundCall = previousCall
       }
     }
 
