@@ -242,9 +242,15 @@ internal class OutboundCallHandler(
       private set
 
     internal fun register(handler: OutboundCallHandler, service: ZiplineService) {
+      isFunction = service is LambdaService<*, *> || service is SuspendingLambdaService<*, *>
+      // A suspended call may deliver a function after its owner has closed. Release it
+      // immediately and let the pending call finish decoding with a closed proxy.
+      if (isFunction && handler.scope.closed) {
+        service.close()
+        return
+      }
       handler.scope.add(handler)
       owner = handler
-      isFunction = service is LambdaService<*, *> || service is SuspendingLambdaService<*, *>
     }
 
     internal fun close() {

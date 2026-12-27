@@ -20,7 +20,9 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -157,6 +159,22 @@ internal class LambdaTest {
     client.close()
     assertEquals(emptySet(), a.serviceNames)
     assertFailsWith<IllegalStateException> { counter() }
+  }
+
+  @Test
+  fun functionReturnedAfterOwnerClosesIsReleased() = runTest {
+    val (a, b) = newEndpointPair(this)
+    a.bind<CallbackService>("service", RealCallbackService())
+    val client = b.take<CallbackService>("service")
+    val pending = async(start = CoroutineStart.UNDISPATCHED) { client.deferredCounter() }
+    client.close()
+
+    testScheduler.advanceUntilIdle()
+    assertTrue(pending.isCompleted)
+    val counter = pending.await()
+    assertFailsWith<IllegalStateException> { counter() }
+    assertEquals(emptySet(), a.serviceNames)
+    assertEquals(emptySet(), b.serviceNames)
   }
 
   @Test
