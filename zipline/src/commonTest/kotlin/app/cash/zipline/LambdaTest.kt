@@ -115,6 +115,24 @@ internal class LambdaTest {
   }
 
   @Test
+  fun replacingACallbackDoesNotInvalidateRetainedReferences() = runTest {
+    val (a, b) = newEndpointPair(this)
+    val service = RealCallbackService()
+    a.bind<CallbackService>("service", object : CallbackService by service {})
+    val client = b.take<CallbackService>("service")
+    val messages = mutableListOf<String>()
+    client.setCallback { messages += "first $it" }
+    val first = service.listener
+    repeat(100) { i -> client.setCallback { messages += "$i $it" } }
+
+    first("hello")
+    service.listener("world")
+    assertEquals(listOf("first hello", "99 world"), messages)
+    client.close()
+    assertEquals(emptySet(), b.serviceNames)
+  }
+
+  @Test
   fun returnedLambdaSharesTakeScope() = runTest {
     val (a, b) = newEndpointPair(this)
     a.bind<CallbackService>("service", RealCallbackService())
