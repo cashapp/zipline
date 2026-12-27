@@ -51,6 +51,7 @@ import org.jetbrains.kotlin.ir.util.isInterface
 import org.jetbrains.kotlin.ir.util.isSuspend
 import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.util.substitute
+import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
  * A user-defined interface (like `EchoService` or `Callback<String>`) and support for generating
@@ -194,6 +195,8 @@ internal class BridgedInterface(
     val classifierOwner = type.classifier.owner
     val isTypeParameter = classifierOwner is IrTypeParameter
 
+    val arity = resolvedArguments.size - 1
+    val classId = type.getClass()?.classId
     val expression = when {
       classifierOwner is IrTypeParameter -> {
         // serializers.get(0)
@@ -220,6 +223,17 @@ internal class BridgedInterface(
           serializersListExpression = parameterList,
           adapterType = type,
         )
+      }
+
+      arity >= 0 && (classId == StandardClassIds.FunctionN(arity) ||
+        classId == StandardClassIds.SuspendFunctionN(arity)) -> {
+        val serializer = LambdaAdapterGenerator(
+          pluginContext,
+          ziplineApis,
+          arity,
+          suspending = classId == StandardClassIds.SuspendFunctionN(arity),
+        ).generate(parameterList, this)
+        wrapWithNullableSerializerIfNeeded(type, serializer, ziplineApis.nullableSerializer)
       }
 
       hasTypeParameter || contextual || type.isFlow || type.isStateFlow -> {

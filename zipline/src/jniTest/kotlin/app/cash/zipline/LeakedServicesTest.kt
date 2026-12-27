@@ -18,12 +18,15 @@ package app.cash.zipline
 import app.cash.zipline.testing.EchoRequest
 import app.cash.zipline.testing.EchoResponse
 import app.cash.zipline.testing.EchoService
+import app.cash.zipline.testing.LambdaEchoService
 import app.cash.zipline.testing.LoggingEventListener
 import app.cash.zipline.testing.loadTestingJs
+import app.cash.zipline.testing.newEndpointPair
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -52,6 +55,44 @@ class LeakedServicesTest {
     triggerJvmLeakDetection()
     assertThat(eventListener.take()).isEqualTo("takeService $name")
     assertThat(eventListener.take()).isEqualTo("serviceLeaked $name")
+  }
+
+  @Test fun replacedCallbacksAreReleasedWithoutClosingTheService() = runTest(dispatcher) {
+    val (a, b) = newEndpointPair(this)
+    val service = LambdaTest.RealCallbackService()
+    a.bind<LambdaTest.CallbackService>("service", object : LambdaTest.CallbackService by service {})
+    val client = b.take<LambdaTest.CallbackService>("service")
+    val retained = client.counter()
+    var message = ""
+    val oldCallback = LeakWatcher {
+      client.setCallback { message = "old $it" }
+      service.listener
+    }
+    repeat(100) { i -> client.setCallback { message = "$i $it" } }
+    oldCallback.assertNotLeaked()
+    triggerJvmLeakDetection()
+    yield()
+
+    assertThat(b.serviceNames.size).isEqualTo(1)
+    service.listener("hello")
+    assertThat(message).isEqualTo("99 hello")
+    assertThat(retained()).isEqualTo(1)
+    client.close()
+    assertThat(b.serviceNames).isEqualTo(emptySet())
+  }
+
+  @Test fun jsReleasesCompletedCallbacksWhileTheServiceIsOpen() = runTest(dispatcher) {
+    zipline.quickJs.evaluate("testing.app.cash.zipline.testing.prepareLambdaBridge()")
+    val client = zipline.take<LambdaEchoService>("lambda")
+    val before = zipline.serviceNames
+    repeat(3) {
+      client.echo(EchoRequest("hello")) { EchoResponse(it.message) }
+    }
+    zipline.quickJs.gc()
+    zipline.quickJs.evaluate("testing.app.cash.zipline.testing.triggerLeakDetection()")
+    testScheduler.advanceUntilIdle()
+    assertThat(zipline.serviceNames).isEqualTo(before)
+    client.close()
   }
 
   @Test fun jsLeaksService() = runTest(dispatcher) {

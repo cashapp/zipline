@@ -26,7 +26,7 @@ internal actual fun trackLeaks(
   callHandler: OutboundCallHandler,
   service: ZiplineService,
 ) {
-  allReferencesSet += ZiplineServiceReference(endpoint, serviceName, callHandler, service)
+  allReferencesSet += ZiplineServiceReference(endpoint, callHandler, service)
 }
 
 internal actual fun detectLeaks() {
@@ -50,14 +50,11 @@ private val allReferencesQueue = ReferenceQueue<ZiplineService>()
 
 private class ZiplineServiceReference(
   val endpoint: Endpoint,
-  private val serviceName: String,
   private val callHandler: OutboundCallHandler,
   service: ZiplineService,
 ) : PhantomReference<ZiplineService>(service, allReferencesQueue) {
   fun afterGc() {
     allReferencesSet.remove(this)
-    if (!callHandler.serviceState.closed) {
-      endpoint.eventListener.serviceLeaked(serviceName)
-    }
+    callHandler.afterGc()
   }
 }

@@ -109,6 +109,11 @@ internal class ZiplineApis private constructor(
     get() = pluginContext.referenceFunctions(bridgeFqPackage.callableId("serialName"))
       .single()
 
+  fun lambdaSerializer(suspending: Boolean): IrSimpleFunctionSymbol {
+    val name = if (suspending) "suspendingLambdaSerializer" else "lambdaSerializer"
+    return pluginContext.referenceFunctions(bridgeFqPackage.callableId(name)).single()
+  }
+
   val requireContextual: IrSimpleFunctionSymbol
     get() = pluginContext.referenceFunctions(
       bridgeFqPackage.callableId("requireContextual"),

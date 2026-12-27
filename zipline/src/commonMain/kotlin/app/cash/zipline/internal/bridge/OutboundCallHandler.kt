@@ -90,8 +90,7 @@ internal class OutboundCallHandler(
   ): Any? {
     if (function.isClose) {
       if (serviceState.closed) return Unit // ZiplineService.close() is idempotent.
-      serviceState.closed = true
-      scope.remove(this)
+      serviceState.close()
     } else {
       check(!serviceState.closed) {
         """
@@ -216,6 +215,18 @@ internal class OutboundCallHandler(
       .getOrThrow()
   }
 
+  internal fun afterGc() {
+    if (serviceState.closed) return
+    if (serviceState.isFunction) {
+      // The reference queue may be drained by another Zipline. Close on our own dispatcher.
+      endpoint.scope.launch {
+        if (!serviceState.closed) outboundService<ZiplineService>().close()
+      }
+    } else {
+      endpoint.eventListener.serviceLeaked(serviceName)
+    }
+  }
+
   override fun toString() = serviceName
 
   /**
@@ -224,6 +235,31 @@ internal class OutboundCallHandler(
    */
   class ServiceState {
     var closed = false
+
+    // withScope() changes where results go, never which handle owns the service.
+    private var owner: OutboundCallHandler? = null
+    internal var isFunction = false
+      private set
+
+    internal fun register(handler: OutboundCallHandler, service: ZiplineService) {
+      isFunction = service is LambdaService<*, *> || service is SuspendingLambdaService<*, *>
+      // A suspended call may deliver a function after its owner has closed. Release it
+      // immediately and let the pending call finish decoding with a closed proxy.
+      if (isFunction && handler.scope.closed) {
+        service.close()
+        return
+      }
+      handler.scope.add(handler)
+      owner = handler
+    }
+
+    internal fun close() {
+      closed = true
+      val original = owner ?: return
+      owner = null
+      original.scope.remove(original)
+      if (!isFunction && original.scope.implicit) original.scope.close()
+    }
   }
 
   private inner class RealSuspendCallback<R> :

@@ -21,6 +21,7 @@ import app.cash.zipline.testing.EchoRequest
 import app.cash.zipline.testing.EchoResponse
 import app.cash.zipline.testing.EchoService
 import app.cash.zipline.testing.GenericUnitService
+import app.cash.zipline.testing.LambdaEchoService
 import app.cash.zipline.testing.PotatoService
 import app.cash.zipline.testing.SuspendingEchoService
 import app.cash.zipline.testing.SuspendingPotatoService
@@ -43,6 +44,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -107,6 +109,22 @@ class ZiplineTest {
       .isEqualTo(EchoResponse("hello from JavaScript, Jake"))
     assertThat(yoService.echo(EchoRequest("Kevin")))
       .isEqualTo(EchoResponse("yo from JavaScript, Kevin"))
+  }
+
+  @Test fun lambdasRoundTripThroughQuickJs() = runTest(dispatcher) {
+    zipline.quickJs.evaluate("testing.app.cash.zipline.testing.prepareLambdaBridge()")
+    ZiplineScope().use { scope ->
+      val service = zipline.take<LambdaEchoService>("lambda", scope)
+      val decorate = service.decorate("JS: ") { "JVM: $it" }
+      assertThat(decorate("one")).isEqualTo("JS: JVM: one")
+      assertThat(decorate("two")).isEqualTo("JS: JVM: two")
+
+      val response = service.echo(EchoRequest("hello")) {
+        yield()
+        EchoResponse(it.message.uppercase())
+      }
+      assertThat(response).isEqualTo(EchoResponse("HELLO"))
+    }
   }
 
   @Test fun jsCallJvmService() = runTest(dispatcher) {

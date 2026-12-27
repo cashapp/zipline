@@ -93,21 +93,26 @@ internal class Endpoint internal constructor(
 
   val inboundChannel = object : CallChannel {
     override fun call(callJson: String): String {
-      val internalCall = callCodec.decodeCall(callJson)
-      val inboundService = internalCall.inboundService!!
-      val externalCall = callCodec.lastInboundCall!!
+      val previousCall = callCodec.lastInboundCall
+      try {
+        val internalCall = callCodec.decodeCall(callJson)
+        val inboundService = internalCall.inboundService!!
+        val externalCall = callCodec.lastInboundCall!!
 
-      return when {
-        internalCall.suspendCallback != null -> inboundService.callSuspending(
-          internalCall,
-          externalCall,
-          internalCall.suspendCallback,
-        )
+        return when {
+          internalCall.suspendCallback != null -> inboundService.callSuspending(
+            internalCall,
+            externalCall,
+            internalCall.suspendCallback,
+          )
 
-        else -> inboundService.call(
-          internalCall,
-          externalCall,
-        )
+          else -> inboundService.call(
+            internalCall,
+            externalCall,
+          )
+        }
+      } finally {
+        callCodec.lastInboundCall = previousCall
       }
     }
 
@@ -140,7 +145,7 @@ internal class Endpoint internal constructor(
   @Suppress("UNUSED_PARAMETER") // Parameter is used by the compiler plug-in.
   fun <T : ZiplineService> take(
     name: String,
-    scope: ZiplineScope = ZiplineScope(),
+    scope: ZiplineScope = ZiplineScope(implicit = true),
   ): T {
     error("unexpected call to Endpoint.take: is the Zipline plugin configured?")
   }
@@ -148,7 +153,7 @@ internal class Endpoint internal constructor(
   @PublishedApi
   internal fun <T : ZiplineService> take(
     name: String,
-    scope: ZiplineScope = ZiplineScope(),
+    scope: ZiplineScope = ZiplineScope(implicit = true),
     adapter: ZiplineServiceAdapter<T>,
   ): T {
     // Detect leaked old services when creating new services.
@@ -158,7 +163,7 @@ internal class Endpoint internal constructor(
     val callHandler = OutboundCallHandler(type, name, this, adapter, scope)
     val result = callHandler.outboundService<T>()
     if (result.usesScope()) {
-      scope.add(callHandler)
+      callHandler.serviceState.register(callHandler, result)
     }
     eventListener.takeService(name, result)
     trackLeaks(this, name, callHandler, result)

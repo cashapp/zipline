@@ -18,7 +18,6 @@ package app.cash.zipline.internal.bridge
 import app.cash.zipline.CallResult
 import app.cash.zipline.ZiplineApiMismatchException
 import app.cash.zipline.ZiplineFunction
-import app.cash.zipline.ZiplineScoped
 import app.cash.zipline.ZiplineService
 import app.cash.zipline.ziplineServiceSerializer
 import kotlinx.serialization.KSerializer
@@ -124,7 +123,7 @@ internal class RealCallSerializer(
             0 -> {
               serviceName = decodeStringElement(descriptor, index)
               inboundService = endpoint.inboundServices[serviceName]
-              endpoint.takeScope = (inboundService?.service as? ZiplineScoped)?.scope
+              endpoint.takeScope = inboundService?.takeScope
             }
 
             1 -> {
@@ -230,10 +229,14 @@ internal class RealCallSerializer(
   }
 }
 
-internal class ArgsListSerializer(
+internal data class ArgsListSerializer(
   internal val serializers: List<KSerializer<*>>,
+  private val serialName: String? = null,
 ) : KSerializer<List<*>> {
-  override val descriptor = argsListDescriptor
+  override val descriptor = when (serialName) {
+    null -> argsListDescriptor
+    else -> SerialDescriptor(serialName, argsListDescriptor)
+  }
 
   override fun serialize(encoder: Encoder, value: List<*>) {
     check(value.size == serializers.size)

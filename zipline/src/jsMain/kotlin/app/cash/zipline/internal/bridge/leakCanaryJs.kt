@@ -37,24 +37,12 @@ internal actual fun trackLeaks(
   callHandler: OutboundCallHandler,
   service: ZiplineService,
 ) {
-  registry.register(service, ZiplineServiceReference(endpoint, serviceName, callHandler))
+  registry.register(service, callHandler)
 }
 
 internal actual fun detectLeaks() {
   while (true) {
     val reference = referenceQueue.shift() ?: break
-    (reference as ZiplineServiceReference).afterGc()
-  }
-}
-
-private class ZiplineServiceReference(
-  private val endpoint: Endpoint,
-  private val name: String,
-  private val callHandler: OutboundCallHandler,
-) {
-  fun afterGc() {
-    if (!callHandler.serviceState.closed) {
-      endpoint.eventListener.serviceLeaked(name)
-    }
+    (reference as OutboundCallHandler).afterGc()
   }
 }

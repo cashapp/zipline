@@ -63,7 +63,11 @@ import app.cash.zipline.internal.bridge.OutboundCallHandler
  * When a service does not implement [ZiplineScoped], the services passed in to it must be closed
  * individually.
  */
-class ZiplineScope : AutoCloseable {
+class ZiplineScope internal constructor(
+  internal val implicit: Boolean,
+) : AutoCloseable {
+  constructor() : this(implicit = false)
+
   internal var closed = false
     private set
 

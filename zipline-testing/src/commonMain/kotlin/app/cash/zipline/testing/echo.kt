@@ -22,6 +22,11 @@ interface EchoService : ZiplineService {
   fun echo(request: EchoRequest): EchoResponse
 }
 
+interface LambdaEchoService : ZiplineService {
+  fun decorate(prefix: String, block: (String) -> String): (String) -> String
+  suspend fun echo(request: EchoRequest, block: suspend (EchoRequest) -> EchoResponse): EchoResponse
+}
+
 @Serializable
 data class EchoRequest(
   val message: String,

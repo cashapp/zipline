@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet!
+* New: Pass and return functions, including suspending functions, in Zipline services.
 
 ## [1.28.0] - 2026-09-29
 [1.28.0]: https://github.com/cashapp/zipline/releases/tag/1.28.0
