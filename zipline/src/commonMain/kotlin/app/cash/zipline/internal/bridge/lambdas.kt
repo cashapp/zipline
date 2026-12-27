@@ -59,9 +59,20 @@ internal fun <F> suspendingLambdaSerializer(
 // The endpoint caches service types by serial name. Distinguish different argument lists even
 // when their functions return the same type.
 private fun serviceSerializers(serializers: List<KSerializer<*>>): List<KSerializer<*>> {
-  val parameters = serializers.dropLast(1)
+  val types = serializers.map {
+    if (it is ZiplineServiceAdapter<*>) ServiceTypeSerializer(it) else it
+  }
+  val parameters = types.dropLast(1)
   val args = ArgsListSerializer(parameters, serialName("Args", parameters))
-  return listOf(args, serializers.last())
+  return listOf(args, types.last())
+}
+
+// All service adapters use the same pass-by-reference descriptor. Keep the concrete type
+// in the function signature so callbacks taking different services cannot share an adapter.
+private data class ServiceTypeSerializer<T : ZiplineService>(
+  private val adapter: ZiplineServiceAdapter<T>,
+) : KSerializer<T> by adapter {
+  override val descriptor = SerialDescriptor(adapter.serialName, adapter.descriptor)
 }
 
 private class LambdaSerializer<F, S : ZiplineService>(
